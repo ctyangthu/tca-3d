@@ -1,0 +1,829 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台北市電腦公會 3D 建物</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed WebGL study model of the 中崙 district on a plinth; a title-block card floats left (bottom sheet on phones), view controls top-right. */
+:root {
+  --bg: #E6E9EB;          /* table the model sits on */
+  --fg: #14181C;
+  --muted: #59626B;
+  --rule: #C5CBD0;
+  --panel: rgba(249, 250, 250, 0.92);
+  --chip: #EEF0F2;
+  --accent: #EE5119;      /* model highlight: the 電腦公會 tower */
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(238, 81, 25, 0.10);
+  --g: #008659;           /* 松山新店線 */
+  --bl: #0070BD;          /* 板南線 */
+  --tr: #8C949B;
+  --s-plinth: #F3F4F4;
+  --s-plinth-side: #CDD2D6;
+  --s-road: #D4D9DD;
+  --s-model: #FFFFFF;
+  --s-model-est: #E4E7EA;
+  --s-edge: #9BA4AC;
+  --s-green: #CBD9C6;
+  --s-glass: #6F8698;
+  --s-viaduct: #C9CED2;
+  --f-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-num: "Space Grotesk", "IBM Plex Mono", ui-monospace, monospace;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1216; --fg: #E3E7EB; --muted: #95A0AA; --rule: #2B323A; --panel: rgba(19, 24, 29, 0.92); --chip: #1F262D;
+    --accent: #FF6A33; --accent-ink: #160A05; --accent-soft: rgba(255, 106, 51, 0.16);
+    --g: #2FB47F; --bl: #4A9FE3; --tr: #6F7882;
+    --s-plinth: #1B2127; --s-plinth-side: #11161A; --s-road: #262D34; --s-model: #3A434C; --s-model-est: #2C343C;
+    --s-edge: #58636E; --s-green: #20322A; --s-glass: #2D3C49; --s-viaduct: #313941;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1216; --fg: #E3E7EB; --muted: #95A0AA; --rule: #2B323A; --panel: rgba(19, 24, 29, 0.92); --chip: #1F262D;
+  --accent: #FF6A33; --accent-ink: #160A05; --accent-soft: rgba(255, 106, 51, 0.16);
+  --g: #2FB47F; --bl: #4A9FE3; --tr: #6F7882;
+  --s-plinth: #1B2127; --s-plinth-side: #11161A; --s-road: #262D34; --s-model: #3A434C; --s-model-est: #2C343C;
+  --s-edge: #58636E; --s-green: #20322A; --s-glass: #2D3C49; --s-viaduct: #313941;
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; line-height: 1.55; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; font-size: 12px; line-height: 1.25; }
+.lbl[data-off="1"] { visibility: hidden; }
+.lbl .box { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border-radius: 3px; background: var(--panel); border: 1px solid var(--rule); color: var(--fg); }
+.lbl.pin::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 1px; height: 7px; background: currentColor; opacity: .5; }
+.lbl.pin { padding-bottom: 7px; }
+.lbl.tca .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); padding: 5px 9px; flex-direction: column; align-items: flex-start; gap: 0; }
+.lbl.tca b { font-weight: 900; font-size: 14px; letter-spacing: .02em; }
+.lbl.tca span { font-size: 11px; opacity: .9; }
+.lbl.tca { color: var(--accent); }
+.lbl.street { color: var(--muted); font-size: 11px; letter-spacing: .12em; font-weight: 500; text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg); }
+.lbl.rail { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg); }
+.lbl.landmark .box { background: transparent; border-color: transparent; padding: 0; color: var(--fg); font-weight: 500; text-shadow: 0 0 3px var(--bg), 0 0 7px var(--bg); }
+.lbl.floor { font-family: var(--f-num); font-size: 11px; font-weight: 700; color: var(--fg); padding: 0 4px; border-radius: 2px; background: var(--panel); border: 1px solid var(--rule); }
+.lbl.floor.hot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.lbl.rtag .box { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 700; color: #fff; border: 0; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 18px; padding: 0 4px; border-radius: 2px; color: #fff; font-family: var(--f-num); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.badge.g { background: var(--g); } .badge.bl { background: var(--bl); } .badge.bus { background: var(--fg); color: var(--bg); }
+
+#ui { position: fixed; inset: 0; pointer-events: none; display: grid; grid-template-columns: minmax(0, 372px) 1fr auto; align-items: start; gap: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px)); }
+#ui > * { pointer-events: auto; }
+
+.panel { grid-column: 1; max-height: 100%; min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0, 0, 0, .08); }
+.panel-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }
+.eyebrow { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+h1 { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: 28px; line-height: 1.15; letter-spacing: .01em; text-wrap: balance; }
+h1 .floor-tag { display: inline-grid; place-items: center; vertical-align: 4px; margin-left: 8px; height: 24px; padding: 0 7px; border-radius: 2px; background: var(--accent); color: var(--accent-ink); font-family: var(--f-num); font-size: 15px; font-weight: 700; letter-spacing: 0; }
+.lede { margin: 0; color: var(--muted); font-size: 13px; }
+.sheet-toggle { display: none; }
+
+.sec { padding: 14px 20px; border-bottom: 1px solid var(--rule); display: grid; gap: 10px; }
+.sec:last-child { border-bottom: 0; }
+.sec h2 { margin: 0; font-size: 11px; font-family: var(--f-mono); font-weight: 500; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+dl.facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; }
+dl.facts dt { color: var(--muted); font-size: 12px; }
+dl.facts dd { margin: 0; min-width: 0; }
+.addr { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.addr span { user-select: all; -webkit-user-select: all; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 13px; user-select: all; -webkit-user-select: all; }
+button { font: inherit; color: inherit; }
+.btn-text { border: 0; background: none; padding: 0; color: var(--accent); font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.btn-text:focus-visible, .route:focus-visible, .seg button:focus-visible, .compass:focus-visible, .sheet-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.routes { display: grid; gap: 6px; }
+.route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid var(--rule); border-radius: 3px; background: transparent; cursor: pointer; }
+.route:hover { border-color: var(--muted); }
+.route[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.route .name { font-weight: 700; min-width: 0; }
+.route .name small { font-weight: 400; color: var(--muted); margin-left: 4px; }
+.route .dist { text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.route .dist b { font-size: 16px; }
+.route .dist small { display: block; color: var(--muted); font-size: 11px; }
+.route .lines { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 3px; }
+.route .lines i { font-style: normal; font-family: var(--f-num); font-size: 11px; padding: 0 5px; border-radius: 2px; background: var(--chip); color: var(--fg); }
+
+.legend { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+.legend div { display: flex; gap: 8px; align-items: center; }
+.sw { width: 14px; height: 10px; border-radius: 1px; border: 1px solid var(--s-edge); flex: none; }
+.dash { width: 16px; height: 0; border-top: 3px dashed; flex: none; }
+.note { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.note a { color: inherit; }
+
+.tools { grid-column: 3; display: grid; gap: 10px; justify-items: end; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 3px; gap: 2px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.seg button { border: 0; background: transparent; padding: 6px 11px; border-radius: 2px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg button.cut[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.compass { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--rule); background: var(--panel); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.compass svg { width: 30px; height: 30px; transition: none; }
+
+.attrib { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); font-size: 11px; color: var(--muted); pointer-events: auto; text-shadow: 0 0 3px var(--bg); }
+.attrib a { color: inherit; }
+
+#tip { position: fixed; left: 0; top: 0; pointer-events: none; padding: 6px 9px; border-radius: 3px; background: var(--fg); color: var(--bg); font-size: 12px; line-height: 1.4; max-width: 240px; transform: translate(-9999px, 0); z-index: 5; }
+#tip b { display: block; font-weight: 700; }
+#toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 7px 14px; border-radius: 3px; font-size: 13px; z-index: 6; }
+
+#loading { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--muted); font-family: var(--f-mono); font-size: 12px; letter-spacing: .1em; }
+
+@media (max-width: 760px) {
+  #ui { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; padding-block-end: 0; }
+  .tools { grid-column: 1; grid-row: 1; display: flex; justify-content: space-between; align-items: center; width: 100%; }
+  .panel { grid-row: 3; align-self: end; max-height: 46vh; margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    border-radius: 12px 12px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .panel-head, .sec { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .panel.collapsed { max-height: 158px; overflow: hidden; }
+  .sheet-toggle { display: inline-block; justify-self: start; border: 1px solid var(--rule); background: transparent; border-radius: 3px; padding: 2px 9px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  h1 { font-size: 23px; }
+  .attrib { bottom: auto; top: calc(max(16px, env(safe-area-inset-top, 0px)) + 54px); }
+  .seg button { padding: 6px 9px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div id="stage" aria-label="臺北市電腦公會周邊 3D 模型，可拖曳旋轉、滾輪縮放"></div>
+<div id="labels"></div>
+<div id="loading">載入建物模型…</div>
+
+<div id="ui">
+  <aside class="panel" id="panel">
+    <header class="panel-head">
+      <div class="eyebrow">3D 建物模型 · 松山區中崙</div>
+      <h1>台北市電腦公會<span class="floor-tag">3F</span></h1>
+      <p class="lede">位於三傑大廈 3 樓，八德路三段與敦化南路一段路口東南角。</p>
+      <button class="sheet-toggle" id="sheetToggle" type="button" aria-expanded="true">收合面板</button>
+    </header>
+
+    <section class="sec">
+      <h2>聯絡資訊</h2>
+      <dl class="facts">
+        <dt>地址</dt>
+        <dd class="addr"><span id="addr">105608 台北市松山區八德路三段2號3樓</span><button class="btn-text" id="copyAddr" type="button">複製地址</button></dd>
+        <dt>電話</dt>
+        <dd><span class="mono">+886-2-2577-4249</span></dd>
+        <dt>大樓</dt>
+        <dd>三傑大廈，地上 14 層</dd>
+      </dl>
+    </section>
+
+    <section class="sec">
+      <h2>交通方式 · 點選看步行路線</h2>
+      <div class="routes" id="routes"></div>
+    </section>
+
+    <section class="sec">
+      <h2>圖例</h2>
+      <div class="legend">
+        <div><span class="sw" style="background: var(--accent); border-color: var(--accent)"></span>三傑大廈，橘色樓層為 3F 公會</div>
+        <div><span class="sw" style="background: var(--s-model)"></span>有 OSM 樓層資料的建物</div>
+        <div><span class="sw" style="background: var(--s-model-est)"></span>無樓層資料，依類型與面積估算</div>
+        <div><span class="dash" style="color: var(--g)"></span>捷運松山新店線（地下）</div>
+        <div><span class="dash" style="color: var(--bl)"></span>捷運板南線（地下）</div>
+        <div><span class="dash" style="color: var(--tr)"></span>臺鐵・高鐵（市民大道下方）</div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <p class="note">地址與轉乘資訊取自<a href="https://www.tca.org.tw/trans_info.php" target="_blank" rel="noopener">臺北市電腦公會交通資訊</a>。建物、道路與捷運出口取自 © OpenStreetMap 貢獻者（ODbL），擷取時間 <span id="osmDate">2026-11-26</span>。步行距離沿 OSM 人行路網計算，以每分鐘 80 公尺換算，實際依號誌與路況而定。樓高以每層約 3.3 公尺推算。</p>
+    </section>
+  </aside>
+
+  <div class="tools">
+    <div class="seg" role="group" aria-label="視角">
+      <button type="button" data-view="all" aria-pressed="false">全區</button>
+      <button type="button" data-view="block" aria-pressed="true">街區</button>
+      <button type="button" data-view="tower" aria-pressed="false">大樓</button>
+      <button type="button" class="cut" id="cutBtn" aria-pressed="false">3F 剖切</button>
+    </div>
+    <button class="compass" id="compass" type="button" aria-label="轉回北方朝上" title="轉回北方朝上">
+      <svg viewBox="0 0 30 30" id="compassSvg" aria-hidden="true">
+        <polygon points="15,3 19.5,15 15,13 10.5,15" fill="var(--accent)"></polygon>
+        <polygon points="15,27 19.5,15 15,17 10.5,15" fill="var(--muted)" opacity=".55"></polygon>
+        <text x="15" y="11.2" text-anchor="middle" font-size="5.2" font-family="IBM Plex Mono, monospace" fill="var(--accent-ink)" font-weight="700">N</text>
+      </svg>
+    </button>
+  </div>
+</div>
+<div class="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 貢獻者</div>
+<div id="tip" role="status" aria-live="polite"></div>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js" crossorigin="anonymous"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const WALK_M_PER_MIN = 80;
+
+  // Bus routes as listed on the 公會 traffic page.
+  const ROUTES = [
+    { key: 'G17-2', mode: 'g', badge: 'G17', name: '台北小巨蛋站', sub: '2 號出口', line: '松山新店線' },
+    { key: 'BL16-8', mode: 'bl', badge: 'BL16', name: '忠孝敦化站', sub: '8 號出口', line: '板南線' },
+    { key: 'bus-臺視', mode: 'bus', badge: '公車', name: '台視站', lines: ['0東', '202', '203', '205', '257', '276', '278', '605', '605新台五路'] },
+    { key: 'bus-市立體育場', mode: 'bus', badge: '公車', name: '市立體育場站', lines: ['33', '262', '285', '292', '521', '556', '630', '905', '906', '909', '敦化幹線'] },
+    { key: 'bus-市民敦化路口', mode: 'bus', badge: '公車', name: '市民敦化路口站', lines: ['0東', '33', '41', '52', '262', '285', '292', '521', '556', '605', '605新台五路', '630', '902', '903', '905', '906', '909', '敦化幹線'] },
+  ];
+  const LANDMARKS = [
+    [244001544, '臺北小巨蛋'], [281751127, '松山運動中心'], [196650478, '台安醫院'], [49186446, '臺北體育館'],
+    [155814555, '微風南京'], [304943322, '中崙市場'], [313678735, '城市舞台'], [537509535, '台視'],
+  ];
+  const STREETS = ['敦化北路', '敦化南路一段', '八德路三段', '南京東路四段', '市民大道四段', '忠孝東路四段', '延吉街', '長安東路二段', '八德路二段'];
+  // Model extent (local metres, x east / y north): the Overpass bounding box.
+  const B = { x0: -505, x1: 482, y0: -758, y1: 600 };
+
+  // ---------- route list UI (renders before the model loads) ----------
+  const routesEl = $('#routes');
+  ROUTES.forEach((r) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'route'; b.dataset.key = r.key; b.setAttribute('aria-pressed', 'false');
+    const sub = r.sub ? `<small>${r.sub}</small>` : '';
+    const line = r.line ? `<small>${r.line}</small>` : '';
+    b.innerHTML = `<span class="badge ${r.mode}">${r.badge}</span><span class="name">${r.name}${sub}${line}</span><span class="dist"><b data-m>–</b><small data-min>步行</small></span>` +
+      (r.lines ? `<span class="lines">${r.lines.map((l) => `<i>${l}</i>`).join('')}</span>` : '');
+    routesEl.appendChild(b);
+  });
+
+  // ---------- small UI helpers ----------
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 1800); };
+  $('#copyAddr').addEventListener('click', () => {
+    const text = $('#addr').textContent;
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($('#addr')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('已選取地址，可直接複製'); };
+    try { navigator.clipboard.writeText(text).then(() => toast('已複製地址'), fallback); } catch (e) { fallback(); }
+  });
+  const panel = $('#panel'), sheetToggle = $('#sheetToggle');
+  sheetToggle.addEventListener('click', () => {
+    const c = panel.classList.toggle('collapsed');
+    sheetToggle.textContent = c ? '展開面板' : '收合面板'; sheetToggle.setAttribute('aria-expanded', String(!c));
+    if (c) panel.scrollTop = 0;
+  });
+
+  if (!window.THREE || !THREE.OrbitControls || !THREE.BufferGeometryUtils) { $('#loading').textContent = '3D 函式庫載入失敗，請重新整理頁面'; return; }
+
+  let S;
+  try { S = await (await fetch('scene.json')).json(); }
+  catch (e) { $('#loading').textContent = '模型資料載入失敗，請重新整理頁面'; return; }
+  if (S.osm_timestamp) $('#osmDate').textContent = S.osm_timestamp.slice(0, 10);
+
+  // ---------- renderer ----------
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+  catch (e) { $('#loading').textContent = '此裝置無法顯示 WebGL 3D 畫面'; return; }
+  const stage = $('#stage');
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 1.75));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+  renderer.domElement.tabIndex = 0;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, stage.clientWidth / stage.clientHeight, 2, 9000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.09;
+  controls.maxPolarAngle = THREE.MathUtils.degToRad(84); controls.minDistance = 35; controls.maxDistance = 2600;
+  controls.screenSpacePanning = false; controls.zoomSpeed = 0.9;
+
+  const W = (x, y, z) => new THREE.Vector3(x, z || 0, -y); // local (east, north, up) -> world
+  const tok = () => { const cs = getComputedStyle(document.documentElement); return (k) => new THREE.Color(cs.getPropertyValue(k).trim()); };
+  const isDark = () => { const c = tok()('--bg'); return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) < 0.3; };
+
+  // ---------- lights ----------
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xaab2b8, 0.75);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(520, 820, 380); sun.target.position.set(0, 0, 60);
+  sun.castShadow = true;
+  const sm = small ? 2048 : 4096;
+  sun.shadow.mapSize.set(sm, sm);
+  Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 950, bottom: -950, near: 100, far: 2600 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  scene.add(sun, sun.target);
+
+  // ---------- geometry helpers ----------
+  const v2 = (p) => new THREE.Vector2(p[0], p[1]);
+  function extrude(pts, holes, h, base) {
+    const shape = new THREE.Shape(pts.map(v2));
+    (holes || []).forEach((hh) => shape.holes.push(new THREE.Path(hh.map(v2))));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.3, h), bevelEnabled: false, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2);
+    if (base) g.translate(0, base, 0);
+    return g;
+  }
+  // Mitered ribbon along a polyline at height y. u = distance / uScale.
+  function ribbon(c, w, y, uScale) {
+    const n = c.length; if (n < 2) return null;
+    const pos = [], uv = [], idx = []; let s = 0;
+    for (let i = 0; i < n; i++) {
+      const p = c[i], a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)];
+      let d1x = p[0] - a[0], d1y = p[1] - a[1], d2x = b[0] - p[0], d2y = b[1] - p[1];
+      const l1 = Math.hypot(d1x, d1y) || 1, l2 = Math.hypot(d2x, d2y) || 1;
+      if (i === 0) { d1x = d2x; d1y = d2y; } if (i === n - 1) { d2x = d1x; d2y = d1y; }
+      const n1x = -d1y / (i === 0 ? l2 : l1), n1y = d1x / (i === 0 ? l2 : l1);
+      const n2x = -d2y / (i === n - 1 ? l1 : l2), n2y = d2x / (i === n - 1 ? l1 : l2);
+      let mx = n1x + n2x, my = n1y + n2y; const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+      const k = Math.min(2.2, 1 / Math.max(0.2, mx * n2x + my * n2y));
+      const hw = (w / 2) * k;
+      if (i > 0) s += Math.hypot(p[0] - c[i - 1][0], p[1] - c[i - 1][1]);
+      pos.push(p[0] + mx * hw, y, -(p[1] + my * hw), p[0] - mx * hw, y, -(p[1] - my * hw));
+      uv.push(s / (uScale || 1), 1, s / (uScale || 1), 0);
+      if (i > 0) { const o = (i - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g.toNonIndexed();
+  }
+  // Liang–Barsky clip of a polyline against the model extent; returns pieces.
+  function clipLine(c) {
+    const out = []; let cur = [];
+    const inside = (p) => p[0] >= B.x0 && p[0] <= B.x1 && p[1] >= B.y0 && p[1] <= B.y1;
+    for (let i = 0; i < c.length - 1; i++) {
+      const [x0, y0] = c[i], [x1, y1] = c[i + 1], dx = x1 - x0, dy = y1 - y0;
+      let t0 = 0, t1 = 1; let ok = true;
+      [[-dx, x0 - B.x0], [dx, B.x1 - x0], [-dy, y0 - B.y0], [dy, B.y1 - y0]].forEach(([p, q]) => {
+        if (!ok) return;
+        if (p === 0) { if (q < 0) ok = false; return; }
+        const r = q / p; if (p < 0) { if (r > t1) ok = false; else if (r > t0) t0 = r; } else { if (r < t0) ok = false; else if (r < t1) t1 = r; }
+      });
+      if (!ok) { if (cur.length > 1) out.push(cur); cur = []; continue; }
+      const a = [x0 + t0 * dx, y0 + t0 * dy], b = [x0 + t1 * dx, y0 + t1 * dy];
+      if (!cur.length) cur.push(a);
+      cur.push(b);
+      if (t1 < 1 || !inside(c[i + 1])) { if (cur.length > 1) out.push(cur); cur = []; }
+    }
+    if (cur.length > 1) out.push(cur);
+    return out;
+  }
+  const centroid = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
+  const merge = (list) => list.length ? THREE.BufferGeometryUtils.mergeBufferGeometries(list, false) : null;
+  const polyOff = (m, f) => { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f * 2; return m; };
+
+  // ---------- materials (colours assigned in applyTheme) ----------
+  const M = {
+    table: new THREE.MeshLambertMaterial(),
+    plinth: new THREE.MeshLambertMaterial(),
+    plinthSide: new THREE.MeshLambertMaterial(),
+    road: polyOff(new THREE.MeshLambertMaterial(), -1),
+    green: polyOff(new THREE.MeshLambertMaterial(), -0.5),
+    model: new THREE.MeshLambertMaterial(),
+    modelEst: new THREE.MeshLambertMaterial(),
+    edge: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 }),
+    viaduct: new THREE.MeshLambertMaterial(),
+    railG: polyOff(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), -2),
+    railBL: polyOff(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), -2),
+    railTR: polyOff(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75 }), -2),
+    exitG: new THREE.MeshLambertMaterial(), exitBL: new THREE.MeshLambertMaterial(),
+    bus: new THREE.MeshLambertMaterial(),
+    slab: new THREE.MeshLambertMaterial(),
+    slabGhost: new THREE.MeshLambertMaterial({ transparent: true }),
+    glass1: new THREE.MeshLambertMaterial(), glass: new THREE.MeshLambertMaterial(),
+    glassGhost: new THREE.MeshLambertMaterial({ transparent: true }),
+    glass3: new THREE.MeshLambertMaterial(), cap3: new THREE.MeshLambertMaterial(),
+    towerEdge: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.7 }),
+    towerEdgeUp: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.7 }),
+    accentLine: new THREE.LineBasicMaterial(),
+    ring: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+    route: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    walker: new THREE.MeshBasicMaterial(),
+  };
+  M.route.polygonOffset = true; M.route.polygonOffsetFactor = -4; M.route.polygonOffsetUnits = -8;
+
+  // Mullion texture for the tower glass (grayscale, tinted by material colour).
+  function mullionTex(h) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#f4f4f4'); gr.addColorStop(1, '#c8c8c8');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, 5, 64); g.fillRect(0, 58, 64, 6);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 1.7, 1 / h); t.anisotropy = 4;
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  // Chevron texture for walking routes (white, tinted).
+  const chevTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 32;
+    const g = cv.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, 0, 64, 32);
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(14, 4); g.lineTo(34, 16); g.lineTo(14, 28); g.lineTo(24, 28); g.lineTo(44, 16); g.lineTo(24, 4); g.closePath(); g.fill();
+    const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return t;
+  })();
+  M.route.map = chevTex;
+
+  // ---------- table + plinth ----------
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M.table);
+  table.rotation.x = -Math.PI / 2; table.position.y = -16; table.receiveShadow = true; scene.add(table);
+  const PW = B.x1 - B.x0, PD = B.y1 - B.y0;
+  const plinthTop = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD), M.plinth);
+  plinthTop.rotation.x = -Math.PI / 2; plinthTop.position.set((B.x0 + B.x1) / 2, 0, -(B.y0 + B.y1) / 2); plinthTop.receiveShadow = true;
+  const plinthBody = new THREE.Mesh(new THREE.BoxGeometry(PW, 16, PD), M.plinthSide);
+  plinthBody.position.set((B.x0 + B.x1) / 2, -8.02, -(B.y0 + B.y1) / 2); plinthBody.castShadow = true;
+  scene.add(plinthTop, plinthBody);
+
+  // ---------- context buildings ----------
+  const inB = (p) => p[0] > B.x0 + 2 && p[0] < B.x1 - 2 && p[1] > B.y0 + 2 && p[1] < B.y1 - 2;
+  const bById = new Map(S.buildings.map((b) => [b.id, b]));
+  const known = [], est = [];
+  S.buildings.forEach((b, i) => {
+    if (b.id === S.tca || !inB(centroid(b.p))) return;
+    let g; try { g = extrude(b.p, b.holes, b.h - (b.mh || 0), b.mh || 0); } catch (e) { return; }
+    g.deleteAttribute('uv');
+    g.setAttribute('bid', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1));
+    (b.e ? est : known).push(g);
+  });
+  const pickables = [];
+  [[known, M.model], [est, M.modelEst]].forEach(([list, mat]) => {
+    const g = merge(list); if (!g) return;
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); pickables.push(mesh);
+    scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), M.edge));
+  });
+
+  // ---------- roads, viaduct, green, rail ----------
+  const roadG = [], viaG = [], pillars = [];
+  const DRAW = new Set(['primary', 'secondary', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street', 'service', 'trunk', 'trunk_link']);
+  S.roads.forEach((r) => {
+    if (!DRAW.has(r.k)) return;
+    clipLine(r.c).forEach((c) => {
+      if (r.z) {
+        const top = ribbon(c, r.w, r.z, 1); if (top) viaG.push(top);
+        const under = ribbon(c, r.w, r.z - 1.3, 1); if (under) { under.scale(1, 1, 1); viaG.push(under); }
+        let acc = 0;
+        for (let i = 1; i < c.length; i++) {
+          const L = Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]);
+          for (let s = (34 - acc % 34); s < L; s += 34) { const f = s / L; pillars.push([c[i - 1][0] + f * (c[i][0] - c[i - 1][0]), c[i - 1][1] + f * (c[i][1] - c[i - 1][1]), r.z - 1.3]); }
+          acc += L;
+        }
+      } else { const g = ribbon(c, r.w, 0.05, 1); if (g) roadG.push(g); }
+    });
+  });
+  const strip = (g) => { g.deleteAttribute('uv'); return g; };
+  const roadMesh = new THREE.Mesh(merge(roadG.map(strip)), M.road); roadMesh.receiveShadow = true; scene.add(roadMesh);
+  if (viaG.length) { const vm = new THREE.Mesh(merge(viaG.map(strip)), M.viaduct); vm.material.side = THREE.DoubleSide; vm.castShadow = true; vm.receiveShadow = true; scene.add(vm); }
+  if (pillars.length) {
+    const pg = new THREE.CylinderGeometry(1.1, 1.1, 1, 8); pg.translate(0, 0.5, 0);
+    const im = new THREE.InstancedMesh(pg, M.viaduct, pillars.length); const m4 = new THREE.Matrix4();
+    pillars.forEach((p, i) => { m4.makeScale(1, p[2], 1); m4.setPosition(p[0], 0, -p[1]); im.setMatrixAt(i, m4); });
+    im.castShadow = true; scene.add(im);
+  }
+  const greenG = [];
+  S.green.forEach((gr) => {
+    if (!inB(centroid(gr.p))) return;
+    try { const g = new THREE.ShapeGeometry(new THREE.Shape(gr.p.map(v2))); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, 0); g.deleteAttribute('uv'); greenG.push(g); } catch (e) { /* skip */ }
+  });
+  if (greenG.length) { const gm = new THREE.Mesh(merge(greenG), M.green); gm.receiveShadow = true; scene.add(gm); }
+
+  const railG = { G: [], BL: [], TR: [] }, railLabelAt = {};
+  S.rail.forEach((r) => {
+    clipLine(r.c).forEach((c) => {
+      // dashes: 10 m on, 7 m off
+      let on = true, left = 10, piece = [c[0]];
+      for (let i = 1; i < c.length; i++) {
+        let a = c[i - 1]; const b = c[i]; let L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (L > 0) {
+          const step = Math.min(left, L), f = step / L, p = [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+          if (on) piece.push(p);
+          L -= step; left -= step; a = p;
+          if (left <= 1e-6) {
+            if (on && piece.length > 1) { const g = ribbon(piece, r.line === 'TR' ? 2.4 : 3.6, 0.09, 1); if (g) railG[r.line].push(strip(g)); }
+            on = !on; left = on ? 10 : 7; piece = [p];
+          }
+        }
+      }
+      if (on && piece.length > 1) { const g = ribbon(piece, 3.6, 0.09, 1); if (g) railG[r.line].push(strip(g)); }
+      const len = c.reduce((s, p, i) => i ? s + Math.hypot(p[0] - c[i - 1][0], p[1] - c[i - 1][1]) : 0, 0);
+      if (!railLabelAt[r.line] || len > railLabelAt[r.line].len) railLabelAt[r.line] = { len, p: c[Math.floor(c.length / 2)] };
+    });
+  });
+  [['G', M.railG], ['BL', M.railBL], ['TR', M.railTR]].forEach(([k, m]) => { if (railG[k].length) scene.add(new THREE.Mesh(merge(railG[k]), m)); });
+
+  // MRT exits as small pylons; bus stops as sign posts.
+  const exitBox = new THREE.BoxGeometry(2.4, 4.6, 2.4); exitBox.translate(0, 2.3, 0);
+  S.entrances.forEach((e) => {
+    if (!inB([e.x, e.y])) return;
+    const m = new THREE.Mesh(exitBox, e.st.startsWith('G') ? M.exitG : M.exitBL);
+    m.position.copy(W(e.x, e.y)); m.castShadow = true; scene.add(m);
+  });
+  const pole = new THREE.CylinderGeometry(0.22, 0.22, 3.4, 6); pole.translate(0, 1.7, 0);
+  const sign = new THREE.BoxGeometry(1.8, 1.1, 0.2); sign.translate(0, 3.4, 0);
+  Object.values(S.bus).flat().forEach((p) => {
+    const g = new THREE.Group(); g.add(new THREE.Mesh(pole, M.bus), new THREE.Mesh(sign, M.bus));
+    g.position.copy(W(p[0], p[1])); scene.add(g);
+  });
+
+  // ---------- the 三傑大廈 tower, floor by floor ----------
+  const T = bById.get(S.tca);
+  const tc = centroid(T.p);
+  const inset = T.p.map((q) => [tc[0] + (q[0] - tc[0]) * 0.975, tc[1] + (q[1] - tc[1]) * 0.975]);
+  const FLOORS = 14, FH = (f) => (f === 1 ? 4.2 : 3.3), SLAB = 0.45;
+  const tower = new THREE.Group(); scene.add(tower);
+  const ghostables = []; let z = 0; const floorBase = [];
+  const tex1 = mullionTex(FH(1) - SLAB), texN = mullionTex(FH(2) - SLAB);
+  M.glass1.map = tex1; M.glass.map = texN; M.glassGhost.map = texN; M.glass3.map = texN;
+  const slabsLow = [], slabsUp = [];
+  for (let f = 1; f <= FLOORS; f++) {
+    const h = FH(f); floorBase[f] = z;
+    const gl = extrude(inset, null, h - SLAB, z);
+    const side = f === 3 ? M.glass3 : f === 1 ? M.glass1 : f > 3 ? M.glassGhost : M.glass;
+    const cap = f === 3 ? M.cap3 : f > 3 ? M.slabGhost : M.slab;
+    // ExtrudeGeometry groups: 0 = caps, 1 = walls
+    const gm = new THREE.Mesh(gl, [cap, side]); gm.castShadow = true; gm.receiveShadow = true; gm.userData.floor = f; tower.add(gm);
+    if (f > 3) ghostables.push(gm);
+    const sl = extrude(T.p, null, f === FLOORS ? SLAB * 2.2 : SLAB, z + h - SLAB); sl.deleteAttribute('uv');
+    (f >= 3 ? slabsUp : slabsLow).push(sl);
+    z += h;
+  }
+  const TOWER_H = z;
+  const slabLowMesh = new THREE.Mesh(merge(slabsLow), M.slab), slabUpMesh = new THREE.Mesh(merge(slabsUp), M.slabGhost);
+  [slabLowMesh, slabUpMesh].forEach((m) => { m.castShadow = true; m.receiveShadow = true; tower.add(m); });
+  tower.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabLowMesh.geometry, 30), M.towerEdge));
+  tower.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabUpMesh.geometry, 30), M.towerEdgeUp));
+  tower.traverse((o) => { o.userData.tca = true; });
+  pickables.push(tower);
+  // footprint outline + soft pulse ring on the plinth
+  const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(T.p.map((q) => W(q[0], q[1], 0.25))), M.accentLine);
+  scene.add(outline);
+  const padG = new THREE.ShapeGeometry(new THREE.Shape(T.p.map((q) => v2([tc[0] + (q[0] - tc[0]) * 1.35, tc[1] + (q[1] - tc[1]) * 1.35]))));
+  padG.rotateX(-Math.PI / 2); padG.translate(0, 0.12, 0);
+  M.pad = polyOff(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), -3);
+  scene.add(new THREE.Mesh(padG, M.pad));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(26, 28.5, 64), M.ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.copy(W(tc[0], tc[1], 0.2)); scene.add(ring);
+
+  // ---------- walking routes ----------
+  const routeObjs = {};
+  ROUTES.forEach((r) => {
+    const R = S.routes[r.key]; if (!R) return;
+    const g = ribbon(R.c, 3.4, 0.4, 7); const mat = M.route.clone(); mat.map = chevTex.clone(); mat.map.needsUpdate = true;
+    const mesh = new THREE.Mesh(g, mat); mesh.visible = false; mesh.renderOrder = 5; scene.add(mesh);
+    const walker = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), M.walker.clone()); walker.visible = false; scene.add(walker);
+    const pts = R.c.map((p) => W(p[0], p[1], 2.8)); const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0);
+    const len = R.m; const min = Math.max(1, Math.ceil(len / WALK_M_PER_MIN));
+    routeObjs[r.key] = { def: r, mesh, mat, walker, curve, len, min, c: R.c, mid: R.c[Math.floor(R.c.length / 2)] };
+    const btn = routesEl.querySelector(`[data-key="${r.key}"]`);
+    btn.querySelector('[data-m]').textContent = `${Math.round(len / 10) * 10} m`;
+    btn.querySelector('[data-min]').textContent = `步行約 ${min} 分`;
+  });
+
+  // ---------- labels ----------
+  const labelsEl = $('#labels'); const labels = [];
+  function addLabel(cls, html, pos, prio, opts) {
+    const el = document.createElement('div'); el.className = 'lbl ' + cls; el.innerHTML = html; el.dataset.off = '1';
+    labelsEl.appendChild(el);
+    const L = Object.assign({ el, pos, prio, active: true, w: 0, h: 0, center: false, maxDist: Infinity, minDist: 0 }, opts || {});
+    labels.push(L); return L;
+  }
+  const tcaLabel = addLabel('tca pin', '<span class="box"><b>台北市電腦公會</b><span>三傑大廈 3F</span></span>', W(tc[0], tc[1], TOWER_H + 3), 100);
+  // floor tags sit on the rounded corner that faces the intersection (north-west)
+  const NW = T.p.reduce((a, q) => (q[1] - q[0] > a[1] - a[0] ? q : a), T.p[0]);
+  addLabel('floor hot', '3F', W(NW[0] - 3, NW[1] + 3, floorBase[3] + 1.3), 92, { maxDist: 420, center: true, offX: -18 });
+  addLabel('floor', '14F', W(NW[0] - 3, NW[1] + 3, floorBase[14] + 1.3), 70, { maxDist: 320, center: true, offX: -20 });
+  addLabel('floor', '1F', W(NW[0] - 3, NW[1] + 3, 1.8), 70, { maxDist: 320, center: true, offX: -16 });
+  S.stations.forEach((s) => {
+    const g = s.ref.startsWith('G');
+    addLabel('pin', `<span class="box"><span class="badge ${g ? 'g' : 'bl'}">${s.ref}</span>${s.n.replace(/^台北/, '台北')}站</span>`, W(s.x, s.y, 14), 90, { maxDist: 2300 });
+  });
+  const exits = { 'G17-2': [150.4, 383.6, 'g', '2 號出口'], 'BL16-8': [-17.7, -661.1, 'bl', '8 號出口'] };
+  Object.entries(exits).forEach(([k, e]) => addLabel('pin', `<span class="box"><span class="badge ${e[2]}">${e[3]}</span></span>`, W(e[0], e[1], 5), 88, { maxDist: 1500, route: k }));
+  const busLabels = {};
+  Object.entries(S.bus).forEach(([n, list]) => {
+    const near = S.routes['bus-' + n] ? S.routes['bus-' + n].stop : list[0];
+    busLabels[n] = addLabel('pin', `<span class="box"><span class="badge bus">公車</span>${n === '臺視' ? '台視' : n}站</span>`, W(near[0], near[1], 4.2), 80, { maxDist: 900 });
+  });
+  LANDMARKS.forEach(([id, n]) => {
+    const b = bById.get(id); if (!b) return; const c = centroid(b.p);
+    addLabel('landmark', `<span class="box">${n}</span>`, W(c[0], c[1], b.h + 2), 50, { center: true, maxDist: 1700 });
+  });
+  S.streets.filter((s) => STREETS.includes(s.n) && inB([s.x, s.y])).forEach((s) => addLabel('street', s.n, W(s.x, s.y, 0.5), 40, { center: true, maxDist: 2000 }));
+  const railName = { G: ['捷運松山新店線（地下）', 'var(--g)'], BL: ['捷運板南線（地下）', 'var(--bl)'], TR: ['臺鐵・高鐵（地下）', 'var(--tr)'] };
+  Object.entries(railLabelAt).forEach(([k, v]) => addLabel('rail', `<span style="color:${railName[k][1]}">${railName[k][0]}</span>`, W(v.p[0], v.p[1], 0.5), 30, { center: true, maxDist: 2200 }));
+  const routeLabel = addLabel('rtag pin', '<span class="box"></span>', new THREE.Vector3(), 96, { active: false });
+
+  function measure() { labels.forEach((L) => { L.el.dataset.off = '0'; L.el.style.transform = 'translate(-9999px,0)'; L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; L.el.dataset.off = '1'; }); }
+  measure(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+  const sorted = () => labels.slice().sort((a, b) => b.prio - a.prio);
+  let labelOrder = sorted();
+  const vtmp = new THREE.Vector3();
+  function updateLabels() {
+    const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, placed = [];
+    const camDist = camera.position.distanceTo(controls.target);
+    for (const L of labelOrder) {
+      if (!L.active || camDist > L.maxDist) { L.el.dataset.off = '1'; continue; }
+      vtmp.copy(L.pos).project(camera);
+      if (vtmp.z > 1 || vtmp.z < -1) { L.el.dataset.off = '1'; continue; }
+      let x = (vtmp.x * 0.5 + 0.5) * w + (L.offX || 0), y = (-vtmp.y * 0.5 + 0.5) * h;
+      const left = x - L.w / 2, top = L.center ? y - L.h / 2 : y - L.h;
+      if (left < -L.w || left > w || top < -L.h || top > h) { L.el.dataset.off = '1'; continue; }
+      const r = [left - 3, top - 3, left + L.w + 3, top + L.h + 3];
+      if (L.prio < 100 && placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { L.el.dataset.off = '1'; continue; }
+      placed.push(r);
+      L.el.dataset.off = '0';
+      L.el.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
+    }
+  }
+
+  // ---------- theme ----------
+  function applyTheme() {
+    const t = tok(), dark = isDark();
+    scene.background = t('--bg');
+    scene.fog = new THREE.Fog(t('--bg'), 1800, 5200);
+    M.table.color = t('--bg');
+    M.plinth.color = t('--s-plinth'); M.plinthSide.color = t('--s-plinth-side');
+    M.road.color = t('--s-road'); M.green.color = t('--s-green');
+    M.model.color = t('--s-model'); M.modelEst.color = t('--s-model-est'); M.edge.color = t('--s-edge');
+    M.edge.opacity = dark ? 0.55 : 0.42;
+    M.viaduct.color = t('--s-viaduct');
+    M.railG.color = t('--g'); M.railBL.color = t('--bl'); M.railTR.color = t('--tr');
+    M.exitG.color = t('--g'); M.exitBL.color = t('--bl'); M.bus.color = t('--fg');
+    M.slab.color = t('--s-model'); M.slabGhost.color = t('--s-model');
+    [M.glass1, M.glass, M.glassGhost].forEach((m) => { m.color = t('--s-glass'); m.emissive = dark ? new THREE.Color(0x3a3220) : new THREE.Color(0x000000); });
+    M.glass3.color = t('--accent'); M.glass3.emissive = t('--accent'); M.glass3.emissiveIntensity = dark ? 0.55 : 0.18;
+    M.cap3.color = t('--accent').lerp(t('--s-model'), 0.55); M.cap3.emissive = t('--accent'); M.cap3.emissiveIntensity = dark ? 0.25 : 0.05;
+    M.towerEdge.color = t('--s-edge'); M.towerEdgeUp.color = t('--s-edge');
+    M.accentLine.color = t('--accent'); M.ring.color = t('--accent'); M.pad.color = t('--accent');
+    hemi.color.set(dark ? 0x8ea0b4 : 0xffffff); hemi.groundColor.set(dark ? 0x10151a : 0xaeb6bc); hemi.intensity = dark ? 0.55 : 0.78;
+    sun.color.set(dark ? 0xb8c6ff : 0xfff6ea); sun.intensity = dark ? 0.32 : 0.9;
+    Object.values(routeObjs).forEach((o) => {
+      const c = o.def.mode === 'g' ? t('--g') : o.def.mode === 'bl' ? t('--bl') : t('--accent');
+      o.mat.color = c; o.walker.material.color = c; o.color = c;
+    });
+    [M.table, M.plinth, M.plinthSide, M.road, M.green, M.model, M.modelEst, M.viaduct].forEach((m) => { m.needsUpdate = true; });
+  }
+  applyTheme();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+
+  // ---------- camera views ----------
+  const sph = (target, dist, polarDeg, azDeg) => {
+    const p = THREE.MathUtils.degToRad(polarDeg), a = THREE.MathUtils.degToRad(azDeg);
+    return { target: target.clone(), pos: target.clone().add(new THREE.Vector3(Math.sin(p) * Math.sin(a), Math.cos(p), Math.sin(p) * Math.cos(a)).multiplyScalar(dist)) };
+  };
+  const towerTarget = W(tc[0], tc[1], 20);
+  const narrow = () => innerWidth < 760;
+  const VIEWS = {
+    all: () => sph(W(-10, -70, 0), narrow() ? 2150 : 1700, 46, 22),
+    block: () => sph(W(60, 10, 0), narrow() ? 880 : 640, 54, -42),
+    // the tower's open sides face the 敦化 × 八德 intersection, so look from the north-west
+    tower: () => sph(towerTarget, narrow() ? 210 : 150, 64, -128),
+  };
+  let anim = null;
+  function flyTo(v, ms) {
+    const dur = reduceMotion ? 0 : (ms || 1300);
+    anim = { t0: performance.now(), dur, fromT: controls.target.clone(), fromP: camera.position.clone(), toT: v.target, toP: v.pos };
+    if (!dur) { controls.target.copy(v.target); camera.position.copy(v.pos); anim = null; }
+  }
+  const startView = VIEWS.block(); controls.target.copy(startView.target); camera.position.copy(startView.pos); controls.update();
+
+  const segBtns = document.querySelectorAll('.seg [data-view]');
+  const setViewBtn = (k) => segBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === k)));
+  segBtns.forEach((b) => b.addEventListener('click', () => {
+    setViewBtn(b.dataset.view);
+    if (b.dataset.view !== 'tower' && cut) setCut(false);
+    flyTo(VIEWS[b.dataset.view]());
+  }));
+  let cut = false, ghost = 1;
+  const cutBtn = $('#cutBtn');
+  function setCut(on) {
+    cut = on; cutBtn.setAttribute('aria-pressed', String(on));
+    if (on) { setViewBtn('tower'); flyTo(sph(W(tc[0], tc[1], floorBase[3] + 2), narrow() ? 190 : 135, 52, -128)); }
+  }
+  cutBtn.addEventListener('click', () => setCut(!cut));
+
+  // ---------- route selection ----------
+  let active = null;
+  function selectRoute(key) {
+    if (active) { active.mesh.visible = false; active.walker.visible = false; }
+    routesEl.querySelectorAll('.route').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === key && (!active || active.def.key !== key))));
+    if (active && active.def.key === key) { active = null; routeLabel.active = false; return; }
+    active = routeObjs[key]; if (!active) return;
+    active.mesh.visible = true; active.walker.visible = !reduceMotion; active.t0 = performance.now();
+    routeLabel.el.querySelector('.box').textContent = `約 ${Math.round(active.len / 10) * 10} m・${active.min} 分`;
+    routeLabel.el.querySelector('.box').style.background = '#' + active.color.getHexString();
+    routeLabel.pos.copy(W(active.mid[0], active.mid[1], 3)); routeLabel.active = true;
+    routeLabel.w = 0; routeLabel.el.dataset.off = '0'; routeLabel.w = routeLabel.el.offsetWidth; routeLabel.h = routeLabel.el.offsetHeight;
+    // frame route + tower
+    const xs = active.c.map((p) => p[0]).concat([tc[0]]), ys = active.c.map((p) => p[1]).concat([tc[1]]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    // Long MRT walks read best north-up; short bus walks hug the tower, so look from the stop's side.
+    const short = active.len < 300;
+    const az = short ? THREE.MathUtils.radToDeg(Math.atan2(cx - tc[0], -(cy - tc[1]))) : 12;
+    flyTo(sph(W(cx, cy, 0), Math.max(short ? 230 : 300, ext * (narrow() ? 2.3 : 1.55) + 120), short ? 52 : 42, az));
+    setViewBtn('');
+    if (narrow() && !panel.classList.contains('collapsed')) sheetToggle.click();
+  }
+  routesEl.addEventListener('click', (e) => { const b = e.target.closest('.route'); if (b) selectRoute(b.dataset.key); });
+
+  // ---------- compass ----------
+  const compassSvg = $('#compassSvg');
+  $('#compass').addEventListener('click', () => {
+    const off = camera.position.clone().sub(controls.target), d = off.length(), pol = Math.acos(off.y / d);
+    flyTo(sph(controls.target, d, THREE.MathUtils.radToDeg(pol), 0), 800);
+  });
+
+  // ---------- picking / tooltip ----------
+  const tip = $('#tip'), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pick(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickables, true)[0];
+    if (!hit) return null;
+    if (hit.object.userData.tca) {
+      const f = hit.object.userData.floor;
+      return `<b>三傑大廈${f ? `・${f}F` : ''}</b>${f === 3 ? '台北市電腦公會' : '地上 14 層（OSM）'}`;
+    }
+    const a = hit.object.geometry.attributes.bid; if (!a) return null;
+    const b = S.buildings[a.getX(hit.face.a)];
+    const lv = b.lv ? Math.round(b.lv) : Math.round(b.h / 3.3);
+    return `<b>${b.n || '未命名建物'}</b>${b.e ? `約 ${lv} 層・估計值` : `${lv} 層・OSM 資料`}`;
+  }
+  let lastMove = null, downAt = null;
+  renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lastMove = e; });
+  renderer.domElement.addEventListener('pointerleave', () => { lastMove = null; tip.style.transform = 'translate(-9999px,0)'; });
+  renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse' || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const html = pick(e.clientX, e.clientY);
+    if (html) { tip.innerHTML = html; tip.style.transform = `translate(${Math.min(e.clientX + 12, innerWidth - 250)}px, ${e.clientY - 46}px)`; clearTimeout(pick._t); pick._t = setTimeout(() => { tip.style.transform = 'translate(-9999px,0)'; }, 2600); }
+  });
+
+  // ---------- resize ----------
+  // Centre the projection on the part of the screen the panel leaves free.
+  function frameOffset() {
+    const w = stage.clientWidth, h = stage.clientHeight, r = panel.getBoundingClientRect();
+    if (narrow()) camera.setViewOffset(w, h, 0, Math.max(0, (h - r.top) / 2 - 30), w, h);
+    else camera.setViewOffset(w, h, -Math.min(w / 3, r.right / 2), 0, w, h);
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h); camera.aspect = w / h; frameOffset(); camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+  sheetToggle.addEventListener('click', () => requestAnimationFrame(resize));
+  resize();
+
+  // ---------- loop ----------
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    if (anim) {
+      const k = Math.min(1, Math.max(0, (now - anim.t0) / anim.dur)), e = ease(k);
+      controls.target.lerpVectors(anim.fromT, anim.toT, e); camera.position.lerpVectors(anim.fromP, anim.toP, e);
+      if (k >= 1) anim = null;
+    }
+    // keep the orbit target over the model
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, B.x0, B.x1);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -B.y1, -B.y0);
+    controls.update();
+    // ghost the floors above 3F in cut mode
+    const goal = cut ? 0.07 : 1; ghost += (goal - ghost) * (reduceMotion ? 1 : Math.min(1, dt * 6));
+    M.glassGhost.opacity = ghost; M.slabGhost.opacity = ghost; M.glassGhost.depthWrite = M.slabGhost.depthWrite = ghost > 0.95;
+    M.towerEdgeUp.opacity = 0.35 + 0.35 * ghost;
+    tcaLabel.pos.y = (floorBase[4] + 2) + (TOWER_H + 3 - floorBase[4] - 2) * Math.min(1, Math.max(0, (ghost - 0.07) / 0.93));
+    ghostables.forEach((m) => { m.castShadow = ghost > 0.5; }); slabUpMesh.castShadow = ghost > 0.5;
+    // pulse ring + route animation
+    if (!reduceMotion) {
+      const k = (now / 2400) % 1; ring.scale.setScalar(0.9 + k * 0.8); M.ring.opacity = 0.55 * (1 - k);
+      if (active) {
+        active.mat.map.offset.x -= dt * 1.4;
+        // rAF timestamps can predate the click that set t0, so keep u inside [0, 1)
+        const T = Math.min(9, Math.max(3.5, active.len / 80)); const u = (Math.max(0, now - active.t0) / 1000 / T) % 1;
+        active.walker.position.copy(active.curve.getPointAt(u));
+      }
+    }
+    compassSvg.style.transform = `rotate(${controls.getAzimuthalAngle()}rad)`;
+    renderer.render(scene, camera);
+    updateLabels();
+    if (lastMove) {
+      const e = lastMove; lastMove = null; const html = pick(e.clientX, e.clientY);
+      if (html) { tip.innerHTML = html; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 250)}px, ${e.clientY + 16}px)`; }
+      else tip.style.transform = 'translate(-9999px,0)';
+    }
+  }
+  $('#loading').hidden = true;
+  labelOrder = sorted();
+  requestAnimationFrame(frame);
+})();
+</script>
