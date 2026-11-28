@@ -118,6 +118,9 @@ button { font: inherit; color: inherit; }
 .route .lines i { font-style: normal; font-family: var(--f-num); font-size: 11px; padding: 0 5px; border-radius: 2px; background: var(--chip); color: var(--fg); }
 
 .legend { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+.sec-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.seg.small { backdrop-filter: none; -webkit-backdrop-filter: none; background: transparent; }
+.seg.small button { padding: 4px 9px; font-size: 12px; }
 .legend div { display: flex; gap: 8px; align-items: center; }
 .sw { width: 14px; height: 10px; border-radius: 1px; border: 1px solid var(--s-edge); flex: none; }
 .dash { width: 16px; height: 0; border-top: 3px dashed; flex: none; }
@@ -187,11 +190,29 @@ button { font: inherit; color: inherit; }
     </section>
 
     <section class="sec">
-      <h2>圖例</h2>
+      <div class="sec-row">
+        <h2>圖例</h2>
+        <div class="seg small" role="group" aria-label="建物外觀">
+          <button type="button" data-look="real" aria-pressed="true">擬真配色</button>
+          <button type="button" data-look="model" aria-pressed="false">白色模型</button>
+        </div>
+      </div>
       <div class="legend">
         <div><span class="sw" style="background: var(--accent); border-color: var(--accent)"></span>三傑大廈，橘色樓層為 3F 公會</div>
+      </div>
+      <div class="legend" id="legendReal">
+        <div><span class="sw" style="background: #9db3c4"></span>玻璃帷幕：商辦與高樓</div>
+        <div><span class="sw" style="background: #d8c9ad"></span>磁磚外牆：住宅大樓</div>
+        <div><span class="sw" style="background: #9a7860"></span>二丁掛、水泥外牆：五層以下老公寓</div>
+        <div><span class="sw" style="background: #5d8fb5"></span>頂樓加蓋鐵皮屋</div>
+        <div><span class="sw" style="background: #8fb27a"></span>公園綠地與樹木</div>
+        <div><span class="sw" style="background: #a9553f"></span>田徑跑道</div>
+      </div>
+      <div class="legend" id="legendModel" hidden>
         <div><span class="sw" style="background: var(--s-model)"></span>有 OSM 樓層資料的建物</div>
         <div><span class="sw" style="background: var(--s-model-est)"></span>無樓層資料，依類型與面積估算</div>
+      </div>
+      <div class="legend">
         <div><span class="dash" style="color: var(--g)"></span>捷運松山新店線（地下）</div>
         <div><span class="dash" style="color: var(--bl)"></span>捷運板南線（地下）</div>
         <div><span class="dash" style="color: var(--tr)"></span>臺鐵・高鐵（市民大道下方）</div>
@@ -199,7 +220,7 @@ button { font: inherit; color: inherit; }
     </section>
 
     <section class="sec">
-      <p class="note">地址與轉乘資訊取自<a href="https://www.tca.org.tw/trans_info.php" target="_blank" rel="noopener">臺北市電腦公會交通資訊</a>。建物、道路與捷運出口取自 © OpenStreetMap 貢獻者（ODbL），擷取時間 <span id="osmDate">2026-11-26</span>。步行距離沿 OSM 人行路網計算，以每分鐘 80 公尺換算，實際依號誌與路況而定。樓高以每層約 3.3 公尺推算。</p>
+      <p class="note">地址與轉乘資訊取自<a href="https://www.tca.org.tw/trans_info.php" target="_blank" rel="noopener">臺北市電腦公會交通資訊</a>。建物、道路與捷運出口取自 © OpenStreetMap 貢獻者（ODbL），擷取時間 <span id="osmDate">2026-11-26</span>。步行距離沿 OSM 人行路網計算，以每分鐘 80 公尺換算，實際依號誌與路況而定。樓高以每層約 3.3 公尺推算。OSM 幾乎沒有外牆顏色資料，所以外牆與屋頂配色是依建物類型和樓高推估的，不是實際外觀。樹木中，敦化南北路等處的行道樹取自 OSM 標記，公園與其他主要道路的樹是示意。</p>
     </section>
   </aside>
 
@@ -297,7 +318,7 @@ button { font: inherit; color: inherit; }
   renderer.domElement.tabIndex = 0;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, stage.clientWidth / stage.clientHeight, 2, 9000);
+  const camera = new THREE.PerspectiveCamera(34, stage.clientWidth / stage.clientHeight, 3, 9000);
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.09;
   controls.maxPolarAngle = THREE.MathUtils.degToRad(84); controls.minDistance = 35; controls.maxDistance = 2600;
@@ -406,7 +427,28 @@ button { font: inherit; color: inherit; }
     ring: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
     route: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
     walker: new THREE.MeshBasicMaterial(),
+    roadMain: polyOff(new THREE.MeshLambertMaterial(), -1),
+    mark: polyOff(new THREE.MeshLambertMaterial({ vertexColors: true }), -3),
+    wallRes: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    wallGlass: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    wallPlain: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    roof: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    canopy: new THREE.MeshLambertMaterial(),
+    trunk: new THREE.MeshLambertMaterial({ color: 0x6b5442 }),
+    tank: new THREE.MeshLambertMaterial(),
   };
+  // Facade shader: darker shopfront band along the ground floor (騎樓), lit shops at night.
+  const nightU = { value: 0 }, arcadeU = { value: 1 };
+  [M.wallRes, M.wallGlass, M.wallPlain].forEach((mat) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uNight = nightU; sh.uniforms.uArcade = arcadeU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform float uNight;\nuniform float uArcade;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat shop = uArcade * (1.0 - smoothstep(3.2, 3.6, vH));\ndiffuseColor.rgb *= 1.0 - 0.5 * shop;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uNight * shop * vec3(1.0, 0.74, 0.42) * 0.55;');
+    };
+  });
   M.route.polygonOffset = true; M.route.polygonOffsetFactor = -4; M.route.polygonOffsetUnits = -8;
 
   // Mullion texture for the tower glass (grayscale, tinted by material colour).
@@ -439,44 +481,248 @@ button { font: inherit; color: inherit; }
   plinthBody.position.set((B.x0 + B.x1) / 2, -8.02, -(B.y0 + B.y1) / 2); plinthBody.castShadow = true;
   scene.add(plinthTop, plinthBody);
 
-  // ---------- context buildings ----------
+  // ---------- context buildings: coloured facades, roofs, rooftop additions ----------
+  // OSM has almost no facade colours here, so each building gets a palette from its type
+  // and height, picked deterministically from its id.
   const inB = (p) => p[0] > B.x0 + 2 && p[0] < B.x1 - 2 && p[1] > B.y0 + 2 && p[1] < B.y1 - 2;
   const bById = new Map(S.buildings.map((b) => [b.id, b]));
-  const known = [], est = [];
+  const hash = (id, salt) => {
+    let x = (Number(id) % 2147483647) ^ Math.imul(salt || 0, 0x9e3779b1);
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  };
+  const choose = (arr, id, salt) => arr[Math.floor(hash(id, salt) * arr.length)];
+  // r128 treats material colours as linear; convert the sRGB palette so hex values read true on screen.
+  const lin = (h) => new THREE.Color(h).convertSRGBToLinear();
+  const PAL = {
+    glass: ['#9db3c4', '#a9bcc6', '#8ea4b4', '#b4c0c8', '#9fb7b4', '#b9bcc0', '#a4a9b4', '#93a3a6'],
+    tile: ['#d8c9ad', '#cdb894', '#e3dccd', '#c9bfb0', '#d6b8a5', '#b9ab95', '#e6e2d8', '#c4c6c0', '#d9cfc0'],
+    brown: ['#9a7860', '#8b6a55', '#a3826a', '#7f6a5c', '#b08f73', '#94705f'],
+    old: ['#b3ada2', '#a6a39c', '#c2b9a6', '#9fa6a8', '#bcb3a0', '#aaa49a'],
+    civic: ['#dcd9d2', '#cfd0cc', '#d6d2c8'],
+    roof: ['#8e8c87', '#a09d96', '#7d7f80', '#b1aea6', '#96948e'],
+    roofDark: ['#6f7376', '#7d8083', '#8a8b88'],
+    roofGreen: ['#7f9b6a', '#8aa575'],
+    tin: ['#5d8fb5', '#4f86a3', '#6f9a85', '#7f97a6', '#5f8f9e'],
+  };
+  const CIVIC = new Set(['public', 'government', 'train_station', 'transportation', 'university', 'school', 'college', 'hospital', 'sports_centre', 'civic', 'kindergarten']);
+  const PLAIN = new Set(['stadium', 'roof', 'carport', 'shed', 'kiosk', 'toilets', 'hut', 'garage', 'garages', 'container', 'construction', 'parking']);
+  function looks(b) {
+    const k = b.k || 'yes', h = b.h - (b.mh || 0);
+    let wall, roof = choose(PAL.roof, b.id, 2), tex = 'res', tin = false;
+    if (k === 'temple') { wall = '#b8503d'; roof = '#cf8a35'; tex = 'plain'; }
+    else if (k === 'church') { wall = '#e4e0d6'; tex = 'plain'; }
+    else if (k === 'stadium') { wall = '#d4d8db'; roof = '#c3c8cc'; tex = 'plain'; }
+    else if (PLAIN.has(k) || h < 4) { wall = choose(PAL.old, b.id, 1); tex = 'plain'; }
+    else if (h >= 50 || (/office|commercial|hotel|retail/.test(k) && h >= 28)) { wall = choose(PAL.glass, b.id, 1); tex = 'glass'; roof = choose(PAL.roofDark, b.id, 2); }
+    else if (CIVIC.has(k)) { wall = choose(PAL.civic, b.id, 1); }
+    else if (h <= 17.5) { wall = hash(b.id, 3) < 0.55 ? choose(PAL.brown, b.id, 1) : choose(PAL.old, b.id, 1); tin = hash(b.id, 4) < 0.45; }
+    else { wall = hash(b.id, 3) < 0.72 ? choose(PAL.tile, b.id, 1) : choose(PAL.brown, b.id, 1); if (hash(b.id, 5) < 0.12) roof = choose(PAL.roofGreen, b.id, 6); }
+    if (b.c) wall = b.c;
+    if (b.rc) roof = b.rc;
+    return { wall: lin(wall), roof: lin(roof), tex, tin };
+  }
+  const pipJs = (pt, poly) => {
+    let ins = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [x1, y1] = poly[i], [x2, y2] = poly[j];
+      if ((y1 > pt[1]) !== (y2 > pt[1]) && pt[0] < (x2 - x1) * (pt[1] - y1) / (y2 - y1) + x1) ins = !ins;
+    }
+    return ins;
+  };
+  const areaOf = (p) => Math.abs(p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0) / 2);
+  // ExtrudeGeometry keeps caps in group 0 and walls in group 1; split them so walls get window textures.
+  function splitExtrude(g) {
+    const sl = (gr) => {
+      const o = new THREE.BufferGeometry();
+      ['position', 'normal', 'uv'].forEach((k) => { const a = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(a.array.slice(gr.start * a.itemSize, (gr.start + gr.count) * a.itemSize), a.itemSize)); });
+      return o;
+    };
+    return { cap: sl(g.groups[0]), side: sl(g.groups[1]) };
+  }
+  function paint(g, col, i) {
+    const n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { a[k * 3] = col.r; a[k * 3 + 1] = col.g; a[k * 3 + 2] = col.b; }
+    g.setAttribute('colorR', new THREE.BufferAttribute(a, 3));
+    g.setAttribute('bid', new THREE.Float32BufferAttribute(new Float32Array(n).fill(i), 1));
+    return g;
+  }
+  const parts = { res: [], glass: [], plain: [], roof: [] }, tanks = [];
+  const SHEET = lin('#d3d5d2');
   S.buildings.forEach((b, i) => {
     if (b.id === S.tca || !inB(centroid(b.p))) return;
+    const L = looks(b);
     let g; try { g = extrude(b.p, b.holes, b.h - (b.mh || 0), b.mh || 0); } catch (e) { return; }
-    g.deleteAttribute('uv');
-    g.setAttribute('bid', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1));
-    (b.e ? est : known).push(g);
-  });
-  const pickables = [];
-  [[known, M.model], [est, M.modelEst]].forEach(([list, mat]) => {
-    const g = merge(list); if (!g) return;
-    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); pickables.push(mesh);
-    scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), M.edge));
+    if (g.groups.length < 2) return;
+    const { cap, side } = splitExtrude(g);
+    parts[L.tex].push(paint(side, L.wall, i)); parts.roof.push(paint(cap, L.roof, i));
+    const c = centroid(b.p), A = areaOf(b.p);
+    if (b.holes || b.mh || !pipJs(c, b.p)) return;
+    let top = b.h;
+    if (L.tin && A > 50 && A < 600) { // 頂樓加蓋: a sheet-metal box on part of the roof
+      const pen = b.p.map((q) => [c[0] + (q[0] - c[0]) * 0.7, c[1] + (q[1] - c[1]) * 0.7]);
+      try {
+        const s2 = splitExtrude(extrude(pen, null, 2.6, b.h));
+        parts.plain.push(paint(s2.side, SHEET, i)); parts.roof.push(paint(s2.cap, lin(choose(PAL.tin, b.id, 7)), i)); top += 2.6;
+      } catch (e) { /* skip */ }
+    }
+    if (L.tex === 'res' && A > 80 && hash(b.id, 8) < 0.6) tanks.push([c[0] + (hash(b.id, 9) - 0.5) * 3, c[1] + (hash(b.id, 10) - 0.5) * 3, top]);
   });
 
-  // ---------- roads, viaduct, green, rail ----------
-  const roadG = [], viaG = [], pillars = [];
+  // Window textures: residential bays with 鐵窗 and AC units, curtain walls with mullions.
+  // Each texture tiles 12.8 m wide x 4 floors (13.2 m); lit-window maps share the layout.
+  const FAC = (() => {
+    let s = 1234567; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const mk = (draw) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; draw(cv.getContext('2d'));
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.encoding = THREE.sRGBEncoding;
+      t.repeat.set(1 / 12.8, -1 / 13.2); t.offset.set(0, 1 / 13.2); // v runs up the wall, floor lines at ground level
+      return t;
+    };
+    const cellsR = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) cellsR.push({ r, c, grille: rnd() < 0.45, ac: rnd() < 0.35, lit: rnd() < 0.42, warm: rnd() < 0.8, wide: rnd() < 0.3 });
+    const win = (q) => { const wx = q.c * 64 + (q.wide ? 8 : 14); return [wx, q.r * 64 + 14, q.wide ? 48 : 36, 32]; };
+    const res = mk((g) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+      cellsR.forEach((q) => {
+        const [wx, wy, ww, wh] = win(q), y = q.r * 64;
+        g.fillStyle = '#e4e4e4'; g.fillRect(q.c * 64, y + 60, 64, 4);
+        g.fillStyle = '#d2d2d2'; g.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+        const gr = g.createLinearGradient(0, wy, 0, wy + wh); gr.addColorStop(0, '#7f8c98'); gr.addColorStop(1, '#3d4650');
+        g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
+        if (q.grille) { g.fillStyle = '#d6d6d6'; for (let k = wx + 4; k < wx + ww; k += 6) g.fillRect(k, wy - 2, 1.5, wh + 4); g.fillRect(wx - 3, wy + wh, ww + 6, 3); }
+        if (q.ac) { g.fillStyle = '#f0f0f0'; g.fillRect(wx + ww - 18, y + 50, 16, 9); g.fillStyle = '#9a9a9a'; g.fillRect(wx + ww - 15, y + 52, 9, 5); }
+      });
+    });
+    const resLit = mk((g) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+      cellsR.forEach((q) => {
+        if (!q.lit) return; const [wx, wy, ww, wh] = win(q);
+        g.fillStyle = q.warm ? '#ffcf8a' : '#d8e6ff'; g.fillRect(wx, wy, ww, wh);
+        if (q.grille) { g.fillStyle = '#3a2e22'; for (let k = wx + 4; k < wx + ww; k += 6) g.fillRect(k, wy, 1.5, wh); }
+      });
+    });
+    const cellsG = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) cellsG.push({ r, c, lit: rnd() < 0.5, shade: rnd() });
+    const glass = mk((g) => {
+      for (let r = 0; r < 4; r++) {
+        const y = r * 64, gr = g.createLinearGradient(0, y, 0, y + 50); gr.addColorStop(0, '#d4dfe9'); gr.addColorStop(1, '#7e8c98');
+        g.fillStyle = gr; g.fillRect(0, y, 256, 50); g.fillStyle = '#eceef0'; g.fillRect(0, y + 50, 256, 14);
+      }
+      cellsG.forEach((q) => { g.fillStyle = `rgba(35,45,55,${0.25 * q.shade})`; g.fillRect(q.c * 32, q.r * 64, 32, 50); });
+      g.fillStyle = '#4b5660'; for (let c = 0; c <= 8; c++) g.fillRect(c * 32 - 1, 0, 2, 256);
+    });
+    const glassLit = mk((g) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+      cellsG.forEach((q) => { if (q.lit) { g.fillStyle = '#e4ecff'; g.fillRect(q.c * 32 + 2, q.r * 64 + 4, 28, 44); } });
+    });
+    return { res, resLit, glass, glassLit };
+  })();
+
+  const pickables = [], bldMeshes = [];
+  [['res', M.wallRes], ['glass', M.wallGlass], ['plain', M.wallPlain], ['roof', M.roof]].forEach(([k, mat]) => {
+    const g = merge(parts[k]); if (!g) return;
+    g.setAttribute('color', g.getAttribute('colorR'));
+    g.setAttribute('colorM', g.getAttribute('colorR').clone());
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+    pickables.push(mesh); bldMeshes.push(mesh);
+    if (k !== 'roof') scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), M.edge));
+  });
+  // White-model colours follow the theme tokens: known heights vs estimated heights.
+  function paintModel(t) {
+    const known = t('--s-model'), est = t('--s-model-est');
+    bldMeshes.forEach((m) => {
+      const bid = m.geometry.getAttribute('bid'), cm = m.geometry.getAttribute('colorM');
+      for (let k = 0; k < bid.count; k++) { const c = S.buildings[bid.getX(k)].e ? est : known; cm.setXYZ(k, c.r, c.g, c.b); }
+      cm.needsUpdate = true;
+    });
+  }
+  // Rooftop water tanks (水塔).
+  let tankMesh = null;
+  if (tanks.length) {
+    const tg = new THREE.CylinderGeometry(0.85, 0.85, 1.7, 10); tg.translate(0, 0.85, 0);
+    tankMesh = new THREE.InstancedMesh(tg, M.tank, tanks.length); const m4 = new THREE.Matrix4();
+    tanks.forEach((p, i) => { m4.makeTranslation(p[0], p[2], -p[1]); tankMesh.setMatrixAt(i, m4); });
+    tankMesh.castShadow = true; scene.add(tankMesh);
+  }
+
+  // ---------- trees ----------
+  const treeList = (S.trees || []).filter((t) => inB(t));
+  const canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M.canopy, Math.max(1, treeList.length));
+  const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 1, 5); trunkG.translate(0, 0.5, 0);
+  const trunks = new THREE.InstancedMesh(trunkG, M.trunk, Math.max(1, treeList.length));
+  const LEAF = ['#5f8a4a', '#6b9550', '#4f7a3f', '#7aa05a', '#58824a', '#668f4e', '#73984f'].map(lin);
+  {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    treeList.forEach((t, i) => {
+      const r = t[2], th = 1.8 + r * 0.35;
+      q.setFromAxisAngle(up, i * 1.37);
+      ps.set(t[0], th + r * 0.7, -t[1]); sc.set(r, r * 0.85, r); m4.compose(ps, q, sc); canopy.setMatrixAt(i, m4);
+      ps.set(t[0], 0, -t[1]); sc.set(1, th + r * 0.3, 1); m4.compose(ps, q, sc); trunks.setMatrixAt(i, m4);
+      canopy.setColorAt(i, LEAF[(i * 7 + (t[3] || 0)) % LEAF.length]);
+    });
+  }
+  const leafReal = canopy.instanceColor, leafModel = leafReal.clone();
+  canopy.castShadow = true; canopy.receiveShadow = true; scene.add(canopy, trunks);
+
+  // ---------- roads, markings, crossings, viaduct, green, rail ----------
+  const roadG = [], roadMainG = [], markG = [], viaG = [], pillars = [];
+  const MAIN = new Set(['primary', 'secondary', 'tertiary', 'tertiary_link', 'trunk', 'trunk_link']);
   const DRAW = new Set(['primary', 'secondary', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street', 'service', 'trunk', 'trunk_link']);
+  const WHITE = lin('#f0f0ec'), YELLOW = lin('#e3b335');
+  const colorize = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  function dashes(c, on, off, w, y, col) {
+    let draw = true, left = on, piece = [c[0]];
+    for (let i = 1; i < c.length; i++) {
+      let a = c[i - 1]; const b = c[i]; let L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      while (L > 1e-6) {
+        const step = Math.min(left, L), f = step / L, p = [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+        if (draw) piece.push(p);
+        L -= step; left -= step; a = p;
+        if (left <= 1e-6) { if (draw && piece.length > 1) { const g = ribbon(piece, w, y, 1); if (g) markG.push(colorize(g, col)); } draw = !draw; left = draw ? on : off; piece = [p]; }
+      }
+    }
+    if (draw && piece.length > 1) { const g = ribbon(piece, w, y, 1); if (g) markG.push(colorize(g, col)); }
+  }
   S.roads.forEach((r) => {
+    if (r.x) { // 斑馬線: stripes across the crossing footway
+      clipLine(r.c).forEach((c) => {
+        for (let i = 1; i < c.length; i++) {
+          const a = c[i - 1], b = c[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
+          const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+          for (let s = 0.6; s < L - 0.3; s += 0.9) {
+            const g = ribbon([[a[0] + ux * (s - 0.22), a[1] + uy * (s - 0.22)], [a[0] + ux * (s + 0.22), a[1] + uy * (s + 0.22)]], 4, 0.42, 1);
+            if (g) markG.push(colorize(g, WHITE));
+          }
+        }
+      });
+      return;
+    }
     if (!DRAW.has(r.k)) return;
     clipLine(r.c).forEach((c) => {
       if (r.z) {
         const top = ribbon(c, r.w, r.z, 1); if (top) viaG.push(top);
-        const under = ribbon(c, r.w, r.z - 1.3, 1); if (under) { under.scale(1, 1, 1); viaG.push(under); }
+        const under = ribbon(c, r.w, r.z - 1.3, 1); if (under) viaG.push(under);
         let acc = 0;
         for (let i = 1; i < c.length; i++) {
           const L = Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]);
           for (let s = (34 - acc % 34); s < L; s += 34) { const f = s / L; pillars.push([c[i - 1][0] + f * (c[i][0] - c[i - 1][0]), c[i - 1][1] + f * (c[i][1] - c[i - 1][1]), r.z - 1.3]); }
           acc += L;
         }
-      } else { const g = ribbon(c, r.w, 0.05, 1); if (g) roadG.push(g); }
+        return;
+      }
+      const g = ribbon(c, r.w, 0.35, 1); if (!g) return;
+      if (MAIN.has(r.k)) {
+        roadMainG.push(g);
+        if (r.w >= 10) { if (r.o) dashes(c, 4, 6, 0.3, 0.4, WHITE); else { const y = ribbon(c, 0.4, 0.4, 1); if (y) markG.push(colorize(y, YELLOW)); } }
+      } else roadG.push(g);
     });
   });
   const strip = (g) => { g.deleteAttribute('uv'); return g; };
   const roadMesh = new THREE.Mesh(merge(roadG.map(strip)), M.road); roadMesh.receiveShadow = true; scene.add(roadMesh);
+  const roadMainMesh = new THREE.Mesh(merge(roadMainG.map(strip)), M.roadMain); roadMainMesh.receiveShadow = true; scene.add(roadMainMesh);
+  const markMesh = markG.length ? new THREE.Mesh(merge(markG), M.mark) : new THREE.Object3D(); markMesh.receiveShadow = true; scene.add(markMesh);
   if (viaG.length) { const vm = new THREE.Mesh(merge(viaG.map(strip)), M.viaduct); vm.material.side = THREE.DoubleSide; vm.castShadow = true; vm.receiveShadow = true; scene.add(vm); }
   if (pillars.length) {
     const pg = new THREE.CylinderGeometry(1.1, 1.1, 1, 8); pg.translate(0, 0.5, 0);
@@ -484,12 +730,18 @@ button { font: inherit; color: inherit; }
     pillars.forEach((p, i) => { m4.makeScale(1, p[2], 1); m4.setPosition(p[0], 0, -p[1]); im.setMatrixAt(i, m4); });
     im.castShadow = true; scene.add(im);
   }
+  // Ground cover: sports surfaces sit above park lawns, all below the roads.
+  const GREEN = { recreation_ground: ['#b9c3ad', 0.05], park: ['#8fb27a', 0.12], garden: ['#8fb27a', 0.12], grass: ['#97b882', 0.12], wood: ['#6f9a5c', 0.12], scrub: ['#88a56e', 0.12], grassland: ['#9dbb86', 0.12], track: ['#a9553f', 0.2], pitch: ['#6fa35a', 0.27], playground: ['#c9b48a', 0.27] };
   const greenG = [];
   S.green.forEach((gr) => {
-    if (!inB(centroid(gr.p))) return;
-    try { const g = new THREE.ShapeGeometry(new THREE.Shape(gr.p.map(v2))); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, 0); g.deleteAttribute('uv'); greenG.push(g); } catch (e) { /* skip */ }
+    if (!inB(centroid(gr.p)) || !GREEN[gr.k]) return;
+    try {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(gr.p.map(v2))); g.rotateX(-Math.PI / 2); g.translate(0, GREEN[gr.k][1], 0);
+      greenG.push(colorize(g, lin(GREEN[gr.k][0])));
+    } catch (e) { /* skip */ }
   });
-  if (greenG.length) { const gm = new THREE.Mesh(merge(greenG), M.green); gm.receiveShadow = true; scene.add(gm); }
+  const greenMesh = greenG.length ? new THREE.Mesh(merge(greenG), M.green) : new THREE.Object3D();
+  greenMesh.receiveShadow = true; scene.add(greenMesh);
 
   const railG = { G: [], BL: [], TR: [] }, railLabelAt = {};
   S.rail.forEach((r) => {
@@ -503,12 +755,12 @@ button { font: inherit; color: inherit; }
           if (on) piece.push(p);
           L -= step; left -= step; a = p;
           if (left <= 1e-6) {
-            if (on && piece.length > 1) { const g = ribbon(piece, r.line === 'TR' ? 2.4 : 3.6, 0.09, 1); if (g) railG[r.line].push(strip(g)); }
+            if (on && piece.length > 1) { const g = ribbon(piece, r.line === 'TR' ? 2.4 : 3.6, 0.5, 1); if (g) railG[r.line].push(strip(g)); }
             on = !on; left = on ? 10 : 7; piece = [p];
           }
         }
       }
-      if (on && piece.length > 1) { const g = ribbon(piece, 3.6, 0.09, 1); if (g) railG[r.line].push(strip(g)); }
+      if (on && piece.length > 1) { const g = ribbon(piece, 3.6, 0.5, 1); if (g) railG[r.line].push(strip(g)); }
       const len = c.reduce((s, p, i) => i ? s + Math.hypot(p[0] - c[i - 1][0], p[1] - c[i - 1][1]) : 0, 0);
       if (!railLabelAt[r.line] || len > railLabelAt[r.line].len) railLabelAt[r.line] = { len, p: c[Math.floor(c.length / 2)] };
     });
@@ -559,20 +811,20 @@ button { font: inherit; color: inherit; }
   tower.traverse((o) => { o.userData.tca = true; });
   pickables.push(tower);
   // footprint outline + soft pulse ring on the plinth
-  const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(T.p.map((q) => W(q[0], q[1], 0.25))), M.accentLine);
+  const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(T.p.map((q) => W(q[0], q[1], 0.65))), M.accentLine);
   scene.add(outline);
   const padG = new THREE.ShapeGeometry(new THREE.Shape(T.p.map((q) => v2([tc[0] + (q[0] - tc[0]) * 1.35, tc[1] + (q[1] - tc[1]) * 1.35]))));
-  padG.rotateX(-Math.PI / 2); padG.translate(0, 0.12, 0);
+  padG.rotateX(-Math.PI / 2); padG.translate(0, 0.55, 0);
   M.pad = polyOff(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false }), -3);
   scene.add(new THREE.Mesh(padG, M.pad));
   const ring = new THREE.Mesh(new THREE.RingGeometry(26, 28.5, 64), M.ring);
-  ring.rotation.x = -Math.PI / 2; ring.position.copy(W(tc[0], tc[1], 0.2)); scene.add(ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.copy(W(tc[0], tc[1], 0.6)); scene.add(ring);
 
   // ---------- walking routes ----------
   const routeObjs = {};
   ROUTES.forEach((r) => {
     const R = S.routes[r.key]; if (!R) return;
-    const g = ribbon(R.c, 3.4, 0.4, 7); const mat = M.route.clone(); mat.map = chevTex.clone(); mat.map.needsUpdate = true;
+    const g = ribbon(R.c, 3.4, 0.75, 7); const mat = M.route.clone(); mat.map = chevTex.clone(); mat.map.needsUpdate = true;
     const mesh = new THREE.Mesh(g, mat); mesh.visible = false; mesh.renderOrder = 5; scene.add(mesh);
     const walker = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), M.walker.clone()); walker.visible = false; scene.add(walker);
     const pts = R.c.map((p) => W(p[0], p[1], 2.8)); const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0);
@@ -641,17 +893,54 @@ button { font: inherit; color: inherit; }
     }
   }
 
-  // ---------- theme ----------
+  // ---------- theme + look (擬真配色 / 白色模型) ----------
+  let look = 'real';
+  try { if (localStorage.getItem('tca3d-look') === 'model') look = 'model'; } catch (e) { /* storage unavailable */ }
+  const REAL = {
+    day: { sky: ['#86a9cc', '#c3d4e4', '#e2e8ee'], table: '#d3d9de', ground: '#c9c6bf', side: '#80848a', main: '#62666b', minor: '#7f8389', via: '#a9aaa8', tank: '#d6dadd' },
+    night: { sky: ['#02050b', '#0b1320', '#1b2432'], table: '#121820', ground: '#1c1f23', side: '#0b0e12', main: '#24282d', minor: '#2c3035', via: '#33373b', tank: '#55595d' },
+  };
+  const skyCache = {};
+  function skyTex(stops) {
+    const key = stops.join(); if (skyCache[key]) return skyCache[key];
+    const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, stops[0]); gr.addColorStop(0.55, stops[1]); gr.addColorStop(1, stops[2]);
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+    const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; skyCache[key] = tx; return tx;
+  }
+  const C = lin;
   function applyTheme() {
-    const t = tok(), dark = isDark();
-    scene.background = t('--bg');
-    scene.fog = new THREE.Fog(t('--bg'), 1800, 5200);
-    M.table.color = t('--bg');
-    M.plinth.color = t('--s-plinth'); M.plinthSide.color = t('--s-plinth-side');
-    M.road.color = t('--s-road'); M.green.color = t('--s-green');
-    M.model.color = t('--s-model'); M.modelEst.color = t('--s-model-est'); M.edge.color = t('--s-edge');
-    M.edge.opacity = dark ? 0.55 : 0.42;
-    M.viaduct.color = t('--s-viaduct');
+    const t = tok(), dark = isDark(), real = look === 'real', R = dark ? REAL.night : REAL.day;
+    scene.background = real ? skyTex(R.sky) : t('--bg');
+    scene.fog = new THREE.Fog(real ? C(R.sky[2]) : t('--bg'), real ? 1500 : 1800, real ? 4200 : 5200);
+    M.table.color = real ? C(R.table) : t('--bg');
+    M.plinth.color = real ? C(R.ground) : t('--s-plinth'); M.plinthSide.color = real ? C(R.side) : t('--s-plinth-side');
+    M.road.color = real ? C(R.minor) : t('--s-road'); M.roadMain.color = real ? C(R.main) : t('--s-road');
+    M.viaduct.color = real ? C(R.via) : t('--s-viaduct');
+    markMesh.visible = real; M.mark.color.setScalar(dark ? 0.42 : 1);
+    M.green.vertexColors = real; M.green.color = real ? new THREE.Color().setScalar(dark ? 0.3 : 1) : t('--s-green');
+    // buildings: per-building palette, or the white model in theme colours
+    if (!real) paintModel(t);
+    bldMeshes.forEach((m) => m.geometry.setAttribute('color', m.geometry.getAttribute(real ? 'colorR' : 'colorM')));
+    const dim = real && dark ? new THREE.Color(0.32, 0.34, 0.4) : new THREE.Color(1, 1, 1);
+    [[M.wallRes, FAC.res, FAC.resLit], [M.wallGlass, FAC.glass, FAC.glassLit], [M.wallPlain, null, null]].forEach(([m, map, lit]) => {
+      m.map = real ? map : null; m.emissiveMap = real ? lit : null;
+      m.emissive = real && dark && lit ? new THREE.Color(0.78, 0.64, 0.44) : new THREE.Color(0, 0, 0);
+      m.color = dim.clone(); m.needsUpdate = true;
+    });
+    M.roof.color = dim.clone();
+    arcadeU.value = real ? 1 : 0; nightU.value = real && dark ? 1 : 0;
+    M.edge.color = real ? C(dark ? '#07090c' : '#3b4046') : t('--s-edge');
+    M.edge.opacity = real ? (dark ? 0.4 : 0.12) : (dark ? 0.55 : 0.42);
+    // trees and water tanks
+    const leaf = t('--s-model-est');
+    for (let k = 0; k < leafModel.count; k++) leafModel.setXYZ(k, leaf.r, leaf.g, leaf.b);
+    leafModel.needsUpdate = true; leafReal.needsUpdate = true;
+    canopy.instanceColor = real ? leafReal : leafModel;
+    M.canopy.color.setScalar(real && dark ? 0.3 : 1); trunks.visible = real;
+    M.tank.color = real ? C(R.tank) : t('--s-model');
+    $('#legendReal').hidden = !real; $('#legendModel').hidden = real;
+    document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
     M.railG.color = t('--g'); M.railBL.color = t('--bl'); M.railTR.color = t('--tr');
     M.exitG.color = t('--g'); M.exitBL.color = t('--bl'); M.bus.color = t('--fg');
     M.slab.color = t('--s-model'); M.slabGhost.color = t('--s-model');
@@ -660,15 +949,25 @@ button { font: inherit; color: inherit; }
     M.cap3.color = t('--accent').lerp(t('--s-model'), 0.55); M.cap3.emissive = t('--accent'); M.cap3.emissiveIntensity = dark ? 0.25 : 0.05;
     M.towerEdge.color = t('--s-edge'); M.towerEdgeUp.color = t('--s-edge');
     M.accentLine.color = t('--accent'); M.ring.color = t('--accent'); M.pad.color = t('--accent');
-    hemi.color.set(dark ? 0x8ea0b4 : 0xffffff); hemi.groundColor.set(dark ? 0x10151a : 0xaeb6bc); hemi.intensity = dark ? 0.55 : 0.78;
-    sun.color.set(dark ? 0xb8c6ff : 0xfff6ea); sun.intensity = dark ? 0.32 : 0.9;
+    if (real) {
+      hemi.color.set(dark ? 0x4a5a74 : 0xe6eefa); hemi.groundColor.set(dark ? 0x0d1014 : 0xa89a86); hemi.intensity = dark ? 0.42 : 0.62;
+      sun.color.set(dark ? 0x91a7ff : 0xfff0da); sun.intensity = dark ? 0.22 : 0.88;
+    } else {
+      hemi.color.set(dark ? 0x8ea0b4 : 0xffffff); hemi.groundColor.set(dark ? 0x10151a : 0xaeb6bc); hemi.intensity = dark ? 0.55 : 0.78;
+      sun.color.set(dark ? 0xb8c6ff : 0xfff6ea); sun.intensity = dark ? 0.32 : 0.9;
+    }
     Object.values(routeObjs).forEach((o) => {
       const c = o.def.mode === 'g' ? t('--g') : o.def.mode === 'bl' ? t('--bl') : t('--accent');
       o.mat.color = c; o.walker.material.color = c; o.color = c;
     });
-    [M.table, M.plinth, M.plinthSide, M.road, M.green, M.model, M.modelEst, M.viaduct].forEach((m) => { m.needsUpdate = true; });
+    [M.table, M.plinth, M.plinthSide, M.road, M.roadMain, M.green, M.viaduct, M.roof, M.canopy].forEach((m) => { m.needsUpdate = true; });
   }
   applyTheme();
+  document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => {
+    look = b.dataset.look;
+    try { localStorage.setItem('tca3d-look', look); } catch (e) { /* storage unavailable */ }
+    applyTheme();
+  }));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
 

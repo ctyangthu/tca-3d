@@ -113,6 +113,8 @@ for oid, t, p, holes, isp in polys:
     if n: b['n'] = n
     kind = t.get('building') if t.get('building') not in (None, 'yes') else t.get('building:part')
     if kind and kind not in ('yes',): b['k'] = kind
+    if t.get('building:colour'): b['c'] = t['building:colour']
+    if t.get('roof:colour'): b['rc'] = t['roof:colour']
     buildings.append(b)
 
 # ---------- roads ----------
@@ -130,6 +132,8 @@ for w in ways.values():
     r = {'c': [[R(x), R(y)] for x, y in c], 'k': k, 'w': WID[k]}
     if t.get('bridge') == 'yes': r['z'] = 8.5 if t.get('layer', '1') == '1' else 15
     if t.get('name'): r['n'] = t['name']
+    if t.get('footway') == 'crossing': r['x'] = 1
+    if t.get('oneway') == 'yes': r['o'] = 1
     roads.append(r)
 
 # ---------- rail (underground) ----------
@@ -149,13 +153,100 @@ for w in ways.values():
 green = []
 for w in ways.values():
     t = w.get('tags', {})
-    k = t.get('leisure') or t.get('landuse')
-    if k not in ('park', 'pitch', 'track', 'playground', 'grass', 'recreation_ground', 'garden'): continue
+    k = t.get('leisure') or t.get('landuse') or t.get('natural')
+    if k not in ('park', 'pitch', 'track', 'playground', 'grass', 'recreation_ground', 'garden', 'wood', 'scrub', 'grassland'): continue
     p = ring(w['nodes'])
     if len(p) >= 3 and w['nodes'][0] == w['nodes'][-1]:
         g = {'p': [[R(x), R(y)] for x, y in p], 'k': k}
         if t.get('name'): g['n'] = t['name']
         green.append(g)
+
+# ---------- trees ----------
+# OSM trees and tree rows (the 敦化 boulevard rows are mapped), plus illustrative
+# planting: parks get a loose grid, other main streets get sidewalk trees.
+import random
+rng = random.Random(7)
+trees = []
+def seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dy * dy
+    f = 0 if L2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return math.hypot(p[0] - a[0] - f * dx, p[1] - a[1] - f * dy)
+def sample(c, step):
+    out, carry = [], step / 2
+    for a, b in zip(c, c[1:]):
+        L = math.dist(a, b); s = carry
+        while s < L:
+            f = s / L; out.append((a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), (b[0] - a[0]) / L, (b[1] - a[1]) / L)); s += step
+        carry = s - L
+    return out
+CELL = 25
+def cells(x0, y0, x1, y1):
+    for i in range(int(math.floor(x0 / CELL)), int(math.floor(x1 / CELL)) + 1):
+        for j in range(int(math.floor(y0 / CELL)), int(math.floor(y1 / CELL)) + 1):
+            yield (i, j)
+bgrid = defaultdict(list)
+bpolys = [p for (_, t, p, _, _) in polys if t.get('location') != 'underground' and (num(t.get('layer')) or 0) >= 0]
+for k_, p in enumerate(bpolys):
+    xs = [q[0] for q in p]; ys = [q[1] for q in p]
+    for c in cells(min(xs), min(ys), max(xs), max(ys)): bgrid[c].append(k_)
+def near_building(pt, m):
+    for k_ in set(bgrid.get((int(math.floor(pt[0] / CELL)), int(math.floor(pt[1] / CELL))), [])):
+        p = bpolys[k_]
+        if pip(pt, p) or any(seg_dist(pt, p[i - 1], p[i]) < m for i in range(len(p))): return True
+    return False
+DRIVE = {'primary', 'secondary', 'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street', 'service', 'trunk_link'}
+rgrid = defaultdict(list)
+for r in roads:
+    if r['k'] in DRIVE and 'z' not in r:
+        for a, b in zip(r['c'], r['c'][1:]):
+            for c in cells(min(a[0], b[0]) - 12, min(a[1], b[1]) - 12, max(a[0], b[0]) + 12, max(a[1], b[1]) + 12):
+                rgrid[c].append((a, b, r['w'] / 2))
+def near_road(pt, extra):
+    return any(seg_dist(pt, a, b) < hw + extra for a, b, hw in rgrid.get((int(math.floor(pt[0] / CELL)), int(math.floor(pt[1] / CELL))), []))
+tgrid = defaultdict(list)
+def near_tree(pt, d):
+    i, j = int(math.floor(pt[0] / CELL)), int(math.floor(pt[1] / CELL))
+    return any(math.dist(pt, q) < d for di in (-1, 0, 1) for dj in (-1, 0, 1) for q in tgrid.get((i + di, j + dj), []))
+def add_tree(x, y, r, kind=0):
+    trees.append([R(x), R(y), round(r, 1), kind]); tgrid[(int(math.floor(x / CELL)), int(math.floor(y / CELL)))].append((x, y))
+for e in els:
+    if e['type'] == 'node' and e.get('tags', {}).get('natural') == 'tree': add_tree(*nodes[e['id']], 3.4)
+for w in ways.values():
+    if w.get('tags', {}).get('natural') == 'tree_row':
+        for x, y, _, _ in sample([nodes[i] for i in w['nodes'] if i in nodes], 6.5):
+            if not near_tree((x, y), 4): add_tree(x, y, 3.0 + rng.random() * 1.3)
+sport = [g['p'] for g in green if g['k'] in ('pitch', 'track', 'playground')]
+for g in green:
+    if g['k'] not in ('park', 'garden', 'recreation_ground', 'wood', 'grass'): continue
+    p = g['p']; step = 13 if g['k'] == 'recreation_ground' else 9
+    xs = [q[0] for q in p]; ys = [q[1] for q in p]
+    x = min(xs)
+    while x < max(xs):
+        y = min(ys)
+        while y < max(ys):
+            pt = (x + rng.uniform(-3, 3), y + rng.uniform(-3, 3))
+            if pip(pt, p) and not any(pip(pt, s) for s in sport) and not near_building(pt, 2) and not near_road(pt, 1) and not near_tree(pt, 5.5):
+                add_tree(*pt, 2.6 + rng.random() * 1.8, 1)
+            y += step
+        x += step
+deg = defaultdict(int)
+for w in ways.values():
+    if w.get('tags', {}).get('highway') in DRIVE:
+        for i in set(w['nodes']): deg[i] += 1
+junctions = [nodes[i] for i, n in deg.items() if n >= 2 and i in nodes]
+jgrid = defaultdict(list)
+for q in junctions: jgrid[(int(math.floor(q[0] / CELL)), int(math.floor(q[1] / CELL)))].append(q)
+def near_junction(pt, d):
+    i, j = int(math.floor(pt[0] / CELL)), int(math.floor(pt[1] / CELL))
+    return any(math.dist(pt, q) < d for di in (-1, 0, 1) for dj in (-1, 0, 1) for q in jgrid.get((i + di, j + dj), []))
+for r in roads:
+    if r['k'] not in ('primary', 'secondary', 'tertiary') or 'z' in r or '敦化' in r.get('n', ''): continue
+    off = r['w'] / 2 + 2.4
+    for x, y, ux, uy in sample(r['c'], 10):
+        for s in (1, -1):
+            pt = (x - uy * off * s, y + ux * off * s)
+            if not near_building(pt, 1.2) and not near_road(pt, 0.8) and not near_tree(pt, 6) and not near_junction(pt, 13):
+                add_tree(*pt, 2.4 + rng.random() * 1.0, 2)
 
 # ---------- transit points ----------
 pts = {e['id']: e for e in els if e['type'] == 'node' and 'tags' in e}
@@ -233,7 +324,7 @@ street_labels = [{'n': n, 'x': v[1][0], 'y': v[1][1]} for n, v in best.items()]
 scene = {'origin': {'lat': LAT0, 'lon': LON0}, 'osm_timestamp': d['osm3s']['timestamp_osm_base'],
          'buildings': buildings, 'roads': roads, 'rail': rail, 'green': green,
          'entrances': entrances, 'stations': stations, 'bus': bus, 'routes': routes,
-         'streets': street_labels, 'tca': 247678971, 'door': DOOR}
+         'streets': street_labels, 'tca': 247678971, 'door': DOOR, 'trees': trees}
 json.dump(scene, open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('buildings', len(buildings), 'est', sum(1 for b in buildings if b.get('e')), 'roads', len(roads), 'rail', len(rail), 'green', len(green))
 for k, v in routes.items(): print(k, v['m'], 'm')
